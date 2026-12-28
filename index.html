@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Word Search</title>
+  <!-- Google Font: Roboto -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Roboto', 'system-ui', 'sans-serif'],
+            mono: ['Roboto', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* =========================================================================
+       BASE & NO-SCROLL VIEWPORT
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Roboto', system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* =========================================================================
+       THEME VARIABLES: LIGHT (PAPER) & DARK (SPACE)
+       ========================================================================= */
+    :root {
+      --bg-base: #f6f4ee;
+      --bg-surface: rgba(255, 253, 248, 0.88);
+      --bg-surface-solid: #fffdf8;
+      --border-subtle: rgba(28, 25, 23, 0.14);
+      --text-primary: #1c1917;
+      --text-secondary: #57534e;
+      --highlighter-active: rgba(59, 130, 246, 0.38);
+      --highlighter-found: rgba(59, 130, 246, 0.32);
+      --highlighter-found-stroke: rgba(37, 99, 235, 0.45);
+      --highlighter-hint: rgba(245, 158, 11, 0.55);
+      --grid-cell-hover: rgba(59, 130, 246, 0.10);
+      --accent-btn: #2563eb;
+      --accent-btn-text: #ffffff;
+      --shadow-card: 0 4px 20px rgba(28, 25, 23, 0.06);
+      --paper-grain: radial-gradient(rgba(28, 25, 23, 0.03) 1px, transparent 0);
+    }
+
+    html.dark {
+      --bg-base: #0b0f1a;
+      --bg-surface: rgba(15, 23, 42, 0.72);
+      --bg-surface-solid: #0f172a;
+      --border-subtle: rgba(226, 232, 240, 0.14);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --highlighter-active: rgba(250, 204, 21, 0.55);
+      --highlighter-found: rgba(250, 204, 21, 0.40);
+      --highlighter-found-stroke: rgba(250, 204, 21, 0.58);
+      --highlighter-hint: rgba(56, 189, 248, 0.65);
+      --grid-cell-hover: rgba(250, 204, 21, 0.12);
+      --accent-btn: #facc15;
+      --accent-btn-text: #0b0f1a;
+      --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    /* Paper texture in Light Mode */
+    html:not(.dark) body {
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.7), transparent 70%),
+        var(--paper-grain);
+      background-size: 100% 100%, 16px 16px;
+    }
+
+    /* Subtle Space Gradient in Dark Mode */
+    html.dark body {
+      background: linear-gradient(180deg, #070a12 0%, #0b0f1a 45%, #121826 100%);
+    }
+
+    /* =========================================================================
+       SUBTLE SPACE BACKGROUND (CANVAS) - DARK MODE ONLY
+       ========================================================================= */
+    #spaceCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    html.dark #spaceCanvas {
+      opacity: 1;
+    }
+
+    /* =========================================================================
+       SURFACES & UI COMPONENTS
+       ========================================================================= */
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .text-muted {
+      color: var(--text-secondary);
+    }
+
+    .accent-btn {
+      background-color: var(--accent-btn);
+      color: var(--accent-btn-text);
+    }
+
+    /* =========================================================================
+       WORD SEARCH GRID
+       ========================================================================= */
+    #gridContainer {
+      position: relative;
+      display: grid;
+      touch-action: none;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 0.75rem;
+      overflow: hidden;
+    }
+
+    #highlightSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .grid-cell {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      line-height: 1;
+      cursor: crosshair;
+      border-radius: 4px;
+      transition: background-color 0.12s ease;
+    }
+
+    .grid-cell:hover {
+      background-color: var(--grid-cell-hover);
+    }
+
+    /* Hint pulse animation */
+    @keyframes hintPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 var(--highlighter-hint);
+        background-color: var(--highlighter-hint);
+      }
+      50% {
+        transform: scale(1.15);
+        box-shadow: 0 0 12px 4px var(--highlighter-hint);
+        background-color: var(--highlighter-hint);
+      }
+    }
+
+    .cell-hint {
+      animation: hintPulse 0.85s ease-in-out infinite;
+      border-radius: 50%;
+      z-index: 5;
+    }
+
+    /* Custom subtle scrollbar ONLY inside the word list panel */
+    .word-list-scroll {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-subtle) transparent;
+    }
+
+    .word-list-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .word-list-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .word-list-scroll::-webkit-scrollbar-thumb {
+      background-color: var(--border-subtle);
+      border-radius: 9999px;
+    }
+
+    /* Word chip styling */
+    .word-chip {
+      border: 1px solid var(--border-subtle);
+      transition: transform 0.12s ease, opacity 0.2s ease, background-color 0.2s ease;
+    }
+    .word-chip:hover {
+      transform: translateY(-1px);
+      background-color: var(--grid-cell-hover);
+    }
+    .word-chip.found {
+      text-decoration: line-through;
+      opacity: 0.52;
+    }
+
+    /* Modal / Popover entrance */
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0.94) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Responsive square grid wrapper */
+    #boardStage {
+      container-type: size;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+    #boardSquare {
+      width: min(100cqw, 100cqh);
+      height: min(100cqw, 100cqh);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden">
+  <!-- Subtle Space Background Canvas (Dark Mode) -->
+  <canvas id="spaceCanvas" aria-hidden="true"></canvas>
+
+  <!-- Main App Shell -->
+  <div class="relative z-10 flex flex-col w-full h-full p-2 sm:p-3 md:p-4 gap-2 sm:gap-3 overflow-hidden">
+
+    <!-- HEADER / CONTROLS -->
+    <header class="surface-card rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <!-- Brand -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg accent-btn flex items-center justify-center font-black text-base shrink-0 shadow-sm">
+          W
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Word Search</h1>
+        </div>
+      </div>
+
+      <!-- Center/Right Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+        <!-- Timer -->
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-bold tabular-nums"
+             style="border-color: var(--border-subtle);" title="Elapsed Time">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path stroke-linecap="round" d="M12 7v5l3 2"></path>
+          </svg>
+          <span id="timerDisplay">00:00</span>
+        </div>
+
+        <!-- Grid Size Selector -->
+        <select id="gridSizeSelect" aria-label="Grid Size"
+                class="px-2 py-1.5 rounded-lg border text-xs sm:text-sm font-medium bg-transparent cursor-pointer focus:outline-none focus:ring-2"
+                style="border-color: var(--border-subtle); color: var(--text-primary); background-color: var(--bg-surface-solid);">
+          <option value="12">12×12 (12 words)</option>
+          <option value="15" selected>15×15 (18 words)</option>
+          <option value="18">18×18 (24 words)</option>
+          <option value="20">20×20 (30 words)</option>
+        </select>
+
+        <!-- Hint Button -->
+        <button id="hintBtn" type="button"
+                class="px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-medium flex items-center gap-1 hover:opacity-85 active:scale-95 transition cursor-pointer"
+                style="border-color: var(--border-subtle);" title="Highlight the start of an unfound word">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+          </svg>
+          <span class="hidden xs:inline">Hint</span>
+        </button>
+
+        <!-- New Game Button -->
+        <button id="newGameBtn" type="button"
+                class="accent-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold hover:opacity-90 active:scale-95 transition cursor-pointer shadow-sm">
+          New
+        </button>
+
+        <!-- Theme Toggle Button -->
+        <button id="themeToggleBtn" type="button" aria-label="Toggle Light/Dark Mode"
+                class="p-1.5 rounded-lg border hover:opacity-85 active:scale-95 transition cursor-pointer"
+                style="border-color: var(--border-subtle);" title="Switch Theme">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT: RESPONSIVE GRID + WORD LIST -->
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 sm:gap-3 overflow-hidden">
+
+      <!-- WORD SEARCH BOARD -->
+      <section class="surface-card rounded-xl p-2 sm:p-3 flex-1 min-h-0 min-w-0 flex items-center justify-center overflow-hidden">
+        <div id="boardStage">
+          <div id="boardSquare">
+            <div id="gridContainer" role="grid" aria-label="Word Search Grid">
+              <svg id="highlightSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+              <!-- Cells rendered by JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORD LIST PANEL -->
+      <aside class="surface-card rounded-xl p-2.5 sm:p-3 flex flex-col shrink-0 lg:w-72 xl:w-80 max-h-[30dvh] lg:max-h-full lg:h-full overflow-hidden">
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-muted">
+            Words to Find
+          </h2>
+          <span id="progressBadge" class="text-xs font-bold px-2 py-0.5 rounded-full border tabular-nums"
+                style="border-color: var(--border-subtle);">
+            0 / 18
+          </span>
+        </div>
+
+        <p class="text-[11px] text-muted mb-2 shrink-0 hidden sm:block">
+          Click any word for its part of speech &amp; definition.
+        </p>
+
+        <div id="wordList" class="word-list-scroll flex-1 min-h-0 flex flex-wrap lg:grid lg:grid-cols-2 content-start gap-1.5 pr-1">
+          <!-- Word chips rendered by JS -->
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- DEFINITION MODAL / POPOVER -->
+  <div id="defModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="surface-card animate-pop rounded-2xl max-w-md w-full p-5 relative"
+         style="background-color: var(--bg-surface-solid);">
+      <button id="closeDefBtn" type="button" aria-label="Close definition"
+              class="absolute top-3.5 right-3.5 p-1.5 rounded-lg hover:opacity-75 cursor-pointer text-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+      <div class="pr-8">
+        <div class="flex items-baseline gap-2.5 flex-wrap mb-1">
+          <h3 id="defWord" class="text-xl font-black tracking-wide">WORD</h3>
+          <span id="defPos" class="text-xs font-bold uppercase tracking-wider italic px-2 py-0.5 rounded-md border text-muted"
+                style="border-color: var(--border-subtle);">
+            adjective
+          </span>
+        </div>
+        <p id="defText" class="text-sm sm:text-base leading-relaxed mt-3">
+          Definition goes here.
+        </p>
+      </div>
+      <div class="mt-4 flex justify-end">
+        <button id="closeDefFooterBtn" type="button"
+                class="accent-btn px-4 py-1.5 rounded-lg text-sm font-bold cursor-pointer hover:opacity-90">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY / COMPLETION MODAL -->
+  <div id="winModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+    <div class="surface-card animate-pop rounded-2xl max-w-sm w-full p-6 text-center"
+         style="background-color: var(--bg-surface-solid);">
+      <div class="w-14 h-14 mx-auto rounded-2xl accent-btn flex items-center justify-center mb-4 shadow-md">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+        </svg>
+      </div>
+      <h2 class="text-2xl font-black tracking-tight">Puzzle Solved!</h2>
+      <p class="text-sm text-muted mt-1">You uncovered every word on the board.</p>
+
+      <div class="grid grid-cols-2 gap-3 my-5">
+        <div class="p-3 rounded-xl border" style="border-color: var(--border-subtle);">
+          <div class="text-[11px] uppercase tracking-wider text-muted font-bold">Time</div>
+          <div id="winTime" class="text-xl font-black tabular-nums mt-0.5">00:00</div>
+        </div>
+        <div class="p-3 rounded-xl border" style="border-color: var(--border-subtle);">
+          <div class="text-[11px] uppercase tracking-wider text-muted font-bold">Grid</div>
+          <div id="winGrid" class="text-xl font-black mt-0.5">15×15</div>
+        </div>
+      </div>
+
+      <button id="playAgainBtn" type="button"
+              class="accent-btn w-full py-2.5 rounded-xl text-sm font-bold cursor-pointer hover:opacity-90 active:scale-[0.98] transition shadow-sm">
+        Play New Game
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. WORD BANK: ~250 SOPHISTICATED ADULT VOCABULARY WORDS
+       ========================================================================= */
+    const WORD_BANK = [
+      { word: "UBIQUITOUS", pos: "adjective", def: "Present, appearing, or found everywhere at the same time." },
+      { word: "EPHEMERAL", pos: "adjective", def: "Lasting for a very short time; transitory." },
+      { word: "CACOPHONY", pos: "noun", def: "A harsh, discordant mixture of sounds." },
+      { word: "PRAGMATIC", pos: "adjective", def: "Dealing with things sensibly and realistically based on practical considerations." },
+      { word: "ALACRITY", pos: "noun", def: "Brisk and cheerful readiness." },
+      { word: "LOQUACIOUS", pos: "adjective", def: "Tending to talk a great deal; very talkative." },
+      { word: "FASTIDIOUS", pos: "adjective", def: "Very attentive to and concerned about accuracy and detail." },
+      { word: "ESOTERIC", pos: "adjective", def: "Intended for or likely to be understood by only a small number of people with specialized knowledge." },
+      { word: "AMELIORATE", pos: "verb", def: "To make something bad or unsatisfactory better." },
+      { word: "EQUANIMITY", pos: "noun", def: "Mental calmness, composure, and evenness of temper, especially in a difficult situation." },
+      { word: "OBFUSCATE", pos: "verb", def: "To render obscure, unclear, or unintelligible." },
+      { word: "SANGUINE", pos: "adjective", def: "Optimistic or positive, especially in an apparently bad or difficult situation." },
+      { word: "TACITURN", pos: "adjective", def: "Reserved or uncommunicative in speech; saying little." },
+      { word: "PERNICIOUS", pos: "adjective", def: "Having a harmful effect, especially in a gradual or subtle way." },
+      { word: "QUINTESSENTIAL", pos: "adjective", def: "Representing the most perfect or typical example of a quality or class." },
+      { word: "RESILIENT", pos: "adjective", def: "Able to withstand or recover quickly from difficult conditions." },
+      { word: "SYCOPHANT", pos: "noun", def: "A person who acts obsequiously toward someone important in order to gain advantage." },
+      { word: "VEXATIOUS", pos: "adjective", def: "Causing or tending to cause annoyance, frustration, or worry." },
+      { word: "ZEALOUS", pos: "adjective", def: "Having or showing great energy or enthusiasm in pursuit of a cause or objective." },
+      { word: "ABDICATE", pos: "verb", def: "To renounce one's throne or fail to fulfill or undertake a responsibility or duty." },
+      { word: "ABERRATION", pos: "noun", def: "A departure from what is normal, usual, or expected, typically an unwelcome one." },
+      { word: "ABSTRUSE", pos: "adjective", def: "Difficult to understand; obscure." },
+      { word: "ACUMEN", pos: "noun", def: "The ability to make good judgments and quick decisions, typically in a particular domain." },
+      { word: "ADMONISH", pos: "verb", def: "To warn or reprimand someone firmly." },
+      { word: "AESTHETIC", pos: "adjective", def: "Concerned with beauty or the appreciation of beauty." },
+      { word: "AFFABLE", pos: "adjective", def: "Friendly, good-natured, or easy to talk to." },
+      { word: "ALTRUISM", pos: "noun", def: "The belief in or practice of disinterested and selfless concern for the well-being of others." },
+      { word: "AMBIVALENT", pos: "adjective", def: "Having mixed feelings or contradictory ideas about something or someone." },
+      { word: "ANACHRONISM", pos: "noun", def: "A thing belonging or appropriate to a period other than that in which it exists." },
+      { word: "ANOMALY", pos: "noun", def: "Something that deviates from what is standard, normal, or expected." },
+      { word: "ANTIPATHY", pos: "noun", def: "A deep-seated feeling of dislike; aversion." },
+      { word: "APATHY", pos: "noun", def: "Lack of interest, enthusiasm, or concern." },
+      { word: "ARBITRARY", pos: "adjective", def: "Based on random choice or personal whim, rather than any reason or system." },
+      { word: "ARCANUM", pos: "noun", def: "A secret or mystery known only to a few." },
+      { word: "ASCETIC", pos: "adjective", def: "Characterized by severe self-discipline and abstention from all forms of indulgence." },
+      { word: "ASSIDUOUS", pos: "adjective", def: "Showing great care and perseverance." },
+      { word: "ASTUTE", pos: "adjective", def: "Having or showing an ability to accurately assess situations or people and turn this to advantage." },
+      { word: "ATROPHY", pos: "verb", def: "To gradually decline in effectiveness or vigor due to underuse or neglect." },
+      { word: "AUDACIOUS", pos: "adjective", def: "Showing a willingness to take surprisingly bold risks." },
+      { word: "AUSTERE", pos: "adjective", def: "Severe or strict in manner, attitude, or appearance; having no comforts or luxuries." },
+      { word: "AVARICE", pos: "noun", def: "Extreme greed for wealth or material gain." },
+      { word: "BANAL", pos: "adjective", def: "So lacking in originality as to be obvious and boring." },
+      { word: "BELLICOSE", pos: "adjective", def: "Demonstrating aggression and willingness to fight." },
+      { word: "BENEVOLENT", pos: "adjective", def: "Well meaning and kindly." },
+      { word: "BLITHE", pos: "adjective", def: "Showing a casual and cheerful indifference considered to be callous or improper." },
+      { word: "BREVITY", pos: "noun", def: "Concise and exact use of words in writing or speech; shortness of time." },
+      { word: "CANDOR", pos: "noun", def: "The quality of being open and honest in expression; frankness." },
+      { word: "CAPRICIOUS", pos: "adjective", def: "Given to sudden and unaccountable changes of mood or behavior." },
+      { word: "CASTIGATE", pos: "verb", def: "To reprimand someone severely." },
+      { word: "CATALYST", pos: "noun", def: "A person or thing that precipitates an event or change." },
+      { word: "CAUSTIC", pos: "adjective", def: "Sarcastic in a scathing and bitter way; able to burn or corrode." },
+      { word: "CHICANERY", pos: "noun", def: "The use of trickery to achieve a political, financial, or legal purpose." },
+      { word: "CIRCUITOUS", pos: "adjective", def: "Longer than the most direct way; indirect." },
+      { word: "CLANDESTINE", pos: "adjective", def: "Kept secret or done secretively, especially because illicit." },
+      { word: "COERCE", pos: "verb", def: "To persuade an unwilling person to do something by using force or threats." },
+      { word: "COGENT", pos: "adjective", def: "Clear, logical, and convincing." },
+      { word: "COLLOQUIAL", pos: "adjective", def: "Used in ordinary or familiar conversation; not formal or literary." },
+      { word: "COMMENSURATE", pos: "adjective", def: "Corresponding in size or degree; in proportion." },
+      { word: "COMPLACENT", pos: "adjective", def: "Showing smug or uncritical satisfaction with oneself or one's achievements." },
+      { word: "CONCILIATORY", pos: "adjective", def: "Intended or likely to placate or pacify." },
+      { word: "CONFLUENCE", pos: "noun", def: "An act or process of merging; the junction of two rivers." },
+      { word: "CONNOISSEUR", pos: "noun", def: "An expert judge in matters of taste." },
+      { word: "CONTIGUOUS", pos: "adjective", def: "Sharing a common border; touching." },
+      { word: "CONTRITE", pos: "adjective", def: "Feeling or expressing remorse or penitence; affected by guilt." },
+      { word: "CONUNDRUM", pos: "noun", def: "A confusing and difficult problem or question." },
+      { word: "COPIOUS", pos: "adjective", def: "Abundant in supply or quantity." },
+      { word: "CORROBORATE", pos: "verb", def: "To confirm or give support to a statement, theory, or finding." },
+      { word: "CREDULOUS", pos: "adjective", def: "Having or showing too great a readiness to believe things." },
+      { word: "CULPABLE", pos: "adjective", def: "Deserving blame." },
+      { word: "CURSORY", pos: "adjective", def: "Hasty and therefore not thorough or detailed." },
+      { word: "CYNICAL", pos: "adjective", def: "Believing that people are motivated purely by self-interest; distrustful of human sincerity." },
+      { word: "DAUNTLESS", pos: "adjective", def: "Showing fearlessness and determination." },
+      { word: "DEBILITATE", pos: "verb", def: "To make someone weak and infirm; hinder or delay." },
+      { word: "DECOROUS", pos: "adjective", def: "In keeping with good taste and propriety; polite and restrained." },
+      { word: "DEFERENCE", pos: "noun", def: "Humble submission and respect." },
+      { word: "DELINEATE", pos: "verb", def: "To describe or portray something precisely." },
+      { word: "DEMAGOGUE", pos: "noun", def: "A political leader who seeks support by appealing to popular desires and prejudices." },
+      { word: "DENIGRATE", pos: "verb", def: "To criticize unfairly; disparage." },
+      { word: "DERIDE", pos: "verb", def: "To express contempt for; ridicule." },
+      { word: "DESULTORY", pos: "adjective", def: "Lacking a plan, purpose, or enthusiasm; occurring randomly." },
+      { word: "DIAPHANOUS", pos: "adjective", def: "Light, delicate, and translucent." },
+      { word: "DICHOTOMY", pos: "noun", def: "A division or contrast between two things that are represented as being opposed or entirely different." },
+      { word: "DIDACTIC", pos: "adjective", def: "Intended to teach, particularly in having moral instruction as an ulterior motive." },
+      { word: "DIFFIDENT", pos: "adjective", def: "Modest or shy because of a lack of self-confidence." },
+      { word: "DILATORY", pos: "adjective", def: "Slow to act; intended to cause delay." },
+      { word: "DILETTANTE", pos: "noun", def: "A person who cultivates an area of interest without real commitment or knowledge." },
+      { word: "DISPARATE", pos: "adjective", def: "Essentially different in kind; not allowing comparison." },
+      { word: "DISSEMBLE", pos: "verb", def: "To conceal one's true motives, feelings, or beliefs." },
+      { word: "DOGMATIC", pos: "adjective", def: "Inclined to lay down principles as incontrovertibly true." },
+      { word: "DUBIOUS", pos: "adjective", def: "Hesitating or doubting; not to be relied upon." },
+      { word: "EBULLIENT", pos: "adjective", def: "Cheerful and full of energy." },
+      { word: "ECLECTIC", pos: "adjective", def: "Deriving ideas, style, or taste from a broad and diverse range of sources." },
+      { word: "EDIFY", pos: "verb", def: "To instruct or improve someone morally or intellectually." },
+      { word: "EFFERVESCENT", pos: "adjective", def: "Vivacious and enthusiastic; giving off bubbles." },
+      { word: "EGREGIOUS", pos: "adjective", def: "Outstandingly bad; shocking." },
+      { word: "ELUCIDATE", pos: "verb", def: "To make something clear; explain." },
+      { word: "EMULATE", pos: "verb", def: "To match or surpass a person or achievement, typically by imitation." },
+      { word: "ENERVATE", pos: "verb", def: "To cause someone to feel drained of energy or vitality; weaken." },
+      { word: "ENIGMATIC", pos: "adjective", def: "Difficult to interpret or understand; mysterious." },
+      { word: "ENNUI", pos: "noun", def: "A feeling of listlessness and dissatisfaction arising from a lack of occupation or excitement." },
+      { word: "EPITOME", pos: "noun", def: "A person or thing that is a perfect example of a particular quality or type." },
+      { word: "EQUIVOCAL", pos: "adjective", def: "Open to more than one interpretation; ambiguous." },
+      { word: "ERUDITE", pos: "adjective", def: "Having or showing great knowledge or learning." },
+      { word: "ESCHEW", pos: "verb", def: "To deliberately avoid using; abstain from." },
+      { word: "ETHOS", pos: "noun", def: "The characteristic spirit of a culture, era, or community." },
+      { word: "EUPHEMISM", pos: "noun", def: "A mild or indirect word substituted for one considered to be too harsh or blunt." },
+      { word: "EVANESCENT", pos: "adjective", def: "Soon passing out of sight, memory, or existence; quickly fading." },
+      { word: "EXACERBATE", pos: "verb", def: "To make a problem, bad situation, or negative feeling worse." },
+      { word: "EXCULPATE", pos: "verb", def: "To show or declare that someone is not guilty of wrongdoing." },
+      { word: "EXIGENT", pos: "adjective", def: "Pressing; demanding." },
+      { word: "EXONERATE", pos: "verb", def: "To absolve someone from blame for a fault or wrongdoing." },
+      { word: "EXPEDIENT", pos: "adjective", def: "Convenient and practical although possibly improper or immoral." },
+      { word: "EXTEMPORANEOUS", pos: "adjective", def: "Spoken or done without preparation." },
+      { word: "FACETIOUS", pos: "adjective", def: "Treating serious issues with deliberately inappropriate humor; flippant." },
+      { word: "FALLACIOUS", pos: "adjective", def: "Based on a mistaken belief." },
+      { word: "FATUOUS", pos: "adjective", def: "Silly and pointless." },
+      { word: "FECUND", pos: "adjective", def: "Producing or capable of producing an abundance of offspring or new growth; fertile." },
+      { word: "FERVENT", pos: "adjective", def: "Having or displaying a passionate intensity." },
+      { word: "FLAGRANT", pos: "adjective", def: "Conspicuously or obviously offensive." },
+      { word: "FLIPPANT", pos: "adjective", def: "Not showing a serious or respectful attitude." },
+      { word: "FOMENT", pos: "verb", def: "To instigate or stir up an undesirable or violent sentiment or course of action." },
+      { word: "FORTUITOUS", pos: "adjective", def: "Happening by accident or chance rather than design." },
+      { word: "FRACTIOUS", pos: "adjective", def: "Irritable and quarrelsome; difficult to control." },
+      { word: "FRUGALITY", pos: "noun", def: "The quality of being economical with money or food; thriftiness." },
+      { word: "GARRULOUS", pos: "adjective", def: "Excessively talkative, especially on trivial matters." },
+      { word: "GERMANE", pos: "adjective", def: "Relevant to a subject under consideration." },
+      { word: "GREGARIOUS", pos: "adjective", def: "Fond of company; sociable." },
+      { word: "GUILE", pos: "noun", def: "Sly or cunning intelligence." },
+      { word: "HACKNEYED", pos: "adjective", def: "Lacking significance through having been overused; unoriginal and trite." },
+      { word: "HARANGUE", pos: "noun", def: "A lengthy and aggressive speech." },
+      { word: "HARBINGER", pos: "noun", def: "A person or thing that announces or signals the approach of another." },
+      { word: "HEGEMONY", pos: "noun", def: "Leadership or dominance, especially by one country or social group over others." },
+      { word: "HERETIC", pos: "noun", def: "A person holding an opinion at odds with what is generally accepted." },
+      { word: "HIATUS", pos: "noun", def: "A pause or gap in a sequence, series, or process." },
+      { word: "HUBRIS", pos: "noun", def: "Excessive pride or self-confidence." },
+      { word: "ICONOCLAST", pos: "noun", def: "A person who attacks cherished beliefs or institutions." },
+      { word: "IDIOSYNCRATIC", pos: "adjective", def: "Relating to a mode of behavior or way of thought peculiar to an individual." },
+      { word: "IGNOMINIOUS", pos: "adjective", def: "Deserving or causing public disgrace or shame." },
+      { word: "IMMUTABLE", pos: "adjective", def: "Unchanging over time or unable to be changed." },
+      { word: "IMPECUNIOUS", pos: "adjective", def: "Having little or no money." },
+      { word: "IMPERIOUS", pos: "adjective", def: "Assuming power or authority without justification; arrogant and domineering." },
+      { word: "IMPERTINENT", pos: "adjective", def: "Not showing proper respect; rude; not pertinent to a particular matter." },
+      { word: "IMPERVIOUS", pos: "adjective", def: "Not allowing fluid to pass through; unable to be affected by." },
+      { word: "IMPETUOUS", pos: "adjective", def: "Acting or done quickly and without thought or care." },
+      { word: "IMPLACABLE", pos: "adjective", def: "Unable to be placated or appeased; relentless." },
+      { word: "IMPUGN", pos: "verb", def: "To dispute the truth, validity, or honesty of a statement or motive." },
+      { word: "INADVERTENT", pos: "adjective", def: "Not resulting from or achieved through deliberate planning." },
+      { word: "INCHOATE", pos: "adjective", def: "Just begun and so not fully formed or developed; rudimentary." },
+      { word: "INCISIVE", pos: "adjective", def: "Intelligently analytical and clear-thinking." },
+      { word: "INCORRIGIBLE", pos: "adjective", def: "Not able to be corrected, improved, or reformed." },
+      { word: "INDEFATIGABLE", pos: "adjective", def: "Persisting tirelessly." },
+      { word: "INDIGENOUS", pos: "adjective", def: "Originating or occurring naturally in a particular place; native." },
+      { word: "INDOLENT", pos: "adjective", def: "Wanting to avoid activity or exertion; lazy." },
+      { word: "INEFFABLE", pos: "adjective", def: "Too great or extreme to be expressed or described in words." },
+      { word: "INEXORABLE", pos: "adjective", def: "Impossible to stop or prevent." },
+      { word: "INGENUOUS", pos: "adjective", def: "Innocent and unsuspecting." },
+      { word: "INIMICAL", pos: "adjective", def: "Tending to obstruct or harm; unfriendly or hostile." },
+      { word: "INIQUITY", pos: "noun", def: "Immoral or grossly unfair behavior." },
+      { word: "INNOCUOUS", pos: "adjective", def: "Not harmful or offensive." },
+      { word: "INSCRUTABLE", pos: "adjective", def: "Impossible to understand or interpret." },
+      { word: "INSIDIOUS", pos: "adjective", def: "Proceeding in a gradual, subtle way, but with harmful effects." },
+      { word: "INSIPID", pos: "adjective", def: "Lacking flavor; lacking vigor or interest." },
+      { word: "INTRANSIGENT", pos: "adjective", def: "Unwilling or refusing to change one's views or to agree about something." },
+      { word: "INTREPID", pos: "adjective", def: "Fearless and adventurous." },
+      { word: "INUNDATE", pos: "verb", def: "To overwhelm someone with things or people to be dealt with; flood." },
+      { word: "IRASCIBLE", pos: "adjective", def: "Having or showing a tendency to be easily angered." },
+      { word: "ITINERANT", pos: "adjective", def: "Traveling from place to place." },
+      { word: "JADED", pos: "adjective", def: "Tired, bored, or lacking enthusiasm, typically after having had too much of something." },
+      { word: "JUXTAPOSE", pos: "verb", def: "To place or deal with close together for contrasting effect." },
+      { word: "KINETIC", pos: "adjective", def: "Relating to or resulting from motion." },
+      { word: "LABYRINTHINE", pos: "adjective", def: "Irregular and twisting; complicated and confusing." },
+      { word: "LACONIC", pos: "adjective", def: "Using very few words." },
+      { word: "LANGUID", pos: "adjective", def: "Displaying or having a disinclination for physical exertion or effort; slow and relaxed." },
+      { word: "LARGESSE", pos: "noun", def: "Generosity in bestowing money or gifts upon others." },
+      { word: "LATENT", pos: "adjective", def: "Existing but not yet developed or manifest; hidden or concealed." },
+      { word: "LETHARGIC", pos: "adjective", def: "Affected by sluggishness and apathy." },
+      { word: "LICENTIOUS", pos: "adjective", def: "Promiscuous and unprincipled in sexual matters; disregarding rules." },
+      { word: "LIMPID", pos: "adjective", def: "Completely clear and transparent." },
+      { word: "LITIGIOUS", pos: "adjective", def: "Unreasonably prone to go to law to settle disputes." },
+      { word: "LUCID", pos: "adjective", def: "Expressed clearly; easy to understand." },
+      { word: "LUGUBRIOUS", pos: "adjective", def: "Looking or sounding sad and dismal." },
+      { word: "MAGNANIMOUS", pos: "adjective", def: "Generous or forgiving, especially toward a rival or less powerful person." },
+      { word: "MALAISE", pos: "noun", def: "A general feeling of discomfort, illness, or uneasiness." },
+      { word: "MALLEABLE", pos: "adjective", def: "Easily influenced; pliable; capable of being hammered or pressed into shape." },
+      { word: "MENDACIOUS", pos: "adjective", def: "Not telling the truth; lying." },
+      { word: "MERCURIAL", pos: "adjective", def: "Subject to sudden or unpredictable changes of mood or mind." },
+      { word: "METICULOUS", pos: "adjective", def: "Showing great attention to detail; very careful and precise." },
+      { word: "MISANTHROPE", pos: "noun", def: "A person who dislikes humankind and avoids human society." },
+      { word: "MITIGATE", pos: "verb", def: "To make less severe, serious, or painful." },
+      { word: "MOLLIFY", pos: "verb", def: "To appease the anger or anxiety of someone." },
+      { word: "MOROSE", pos: "adjective", def: "Sullen and ill-tempered." },
+      { word: "MUNDANE", pos: "adjective", def: "Lacking interest or excitement; dull; of this earthly world." },
+      { word: "MUNIFICENT", pos: "adjective", def: "Larger or more generous than is usual or necessary." },
+      { word: "MYRIAD", pos: "noun", def: "A countless or extremely great number." },
+      { word: "NADIR", pos: "noun", def: "The lowest point in the fortunes of a person or organization." },
+      { word: "NEBULOUS", pos: "adjective", def: "In the form of a cloud or haze; hazy, vague, or ill-defined." },
+      { word: "NEFARIOUS", pos: "adjective", def: "Wicked or criminal." },
+      { word: "NEOPHYTE", pos: "noun", def: "A person who is new to a subject, skill, or belief." },
+      { word: "NOSTALGIA", pos: "noun", def: "A sentimental longing or wistful affection for the past." },
+      { word: "NOXIOUS", pos: "adjective", def: "Harmful, poisonous, or very unpleasant." },
+      { word: "NUANCE", pos: "noun", def: "A subtle difference in or shade of meaning, expression, or sound." },
+      { word: "OBDURATE", pos: "adjective", def: "Stubbornly refusing to change one's opinion or course of action." },
+      { word: "OBSEQUIOUS", pos: "adjective", def: "Obedient or attentive to an excessive or servile degree." },
+      { word: "OBSTINATE", pos: "adjective", def: "Stubbornly refusing to change one's opinion or chosen course of action." },
+      { word: "OBSTREPEROUS", pos: "adjective", def: "Noisy and difficult to control." },
+      { word: "OBTUSE", pos: "adjective", def: "Annoyingly insensitive or slow to understand." },
+      { word: "OMINOUS", pos: "adjective", def: "Giving the impression that something bad or unpleasant is going to happen." },
+      { word: "ONEROUS", pos: "adjective", def: "Involving an amount of effort and difficulty that is oppressively burdensome." },
+      { word: "OPAQUE", pos: "adjective", def: "Not able to be seen through; not transparent; hard to understand." },
+      { word: "OPULENT", pos: "adjective", def: "Ostentatiously rich and luxurious or lavish." },
+      { word: "OSTENTATIOUS", pos: "adjective", def: "Characterized by vulgar or pretentious display; designed to impress." },
+      { word: "PALLIATE", pos: "verb", def: "To make a disease or its symptoms less severe or unpleasant without removing the cause." },
+      { word: "PANACEA", pos: "noun", def: "A solution or remedy for all difficulties or diseases." },
+      { word: "PARADIGM", pos: "noun", def: "A typical example or pattern of something; a model." },
+      { word: "PARADOX", pos: "noun", def: "A seemingly absurd or self-contradictory statement that when investigated may prove to be true." },
+      { word: "PAROCHIAL", pos: "adjective", def: "Having a limited or narrow outlook or scope." },
+      { word: "PARSIMONIOUS", pos: "adjective", def: "Unwilling to spend money or use resources; stingy." },
+      { word: "PEDANTIC", pos: "adjective", def: "Excessively concerned with minor details or rules; displaying academic learning ostentatiously." },
+      { word: "PEJORATIVE", pos: "adjective", def: "Expressing contempt or disapproval." },
+      { word: "PENCHANT", pos: "noun", def: "A strong or habitual liking for something or tendency to do something." },
+      { word: "PENURY", pos: "noun", def: "Extreme poverty; destitution." },
+      { word: "PERFIDIOUS", pos: "adjective", def: "Deceitful and untrustworthy." },
+      { word: "PERFUNCTORY", pos: "adjective", def: "Carried out with a minimum of effort or reflection." },
+      { word: "PERSPICACIOUS", pos: "adjective", def: "Having a ready insight into and understanding of things." },
+      { word: "PERTINENT", pos: "adjective", def: "Relevant or applicable to a particular matter." },
+      { word: "PERVASIVE", pos: "adjective", def: "Spreading widely throughout an area or a group of people." },
+      { word: "PETULANT", pos: "adjective", def: "Childishly sulky or bad-tempered." },
+      { word: "PHLEGMATIC", pos: "adjective", def: "Having an unemotional and stolidly calm disposition." },
+      { word: "PLACATE", pos: "verb", def: "To make someone less angry or hostile." },
+      { word: "PLATITUDE", pos: "noun", def: "A remark or statement with a moral content that has been used too often to be interesting." },
+      { word: "PLETHORA", pos: "noun", def: "A large or excessive amount of something." },
+      { word: "POIGNANT", pos: "adjective", def: "Evoking a keen sense of sadness or regret." },
+      { word: "POLEMIC", pos: "noun", def: "A strong verbal or written attack on someone or something." },
+      { word: "PRATTLE", pos: "verb", def: "To talk at length in a foolish or inconsequential way." },
+      { word: "PRECARIOUS", pos: "adjective", def: "Not securely held or in position; dangerously likely to fall or collapse." },
+      { word: "PRECOCIOUS", pos: "adjective", def: "Having developed certain abilities or proclivities at an earlier age than usual." },
+      { word: "PREDILECTION", pos: "noun", def: "A preference or special liking for something." },
+      { word: "PRESCIENT", pos: "adjective", def: "Having or showing knowledge of events before they take place." },
+      { word: "PREVARICATE", pos: "verb", def: "To speak or act in an evasive way." },
+      { word: "PROBITY", pos: "noun", def: "The quality of having strong moral principles; honesty and decency." },
+      { word: "PROCLIVITY", pos: "noun", def: "A tendency to choose or do something regularly; an inclination." },
+      { word: "PRODIGAL", pos: "adjective", def: "Spending money or resources freely and recklessly; wastefully extravagant." },
+      { word: "PRODIGIOUS", pos: "adjective", def: "Remarkably or impressively great in extent, size, or degree." },
+      { word: "PROLIFIC", pos: "adjective", def: "Producing much fruit or foliage or many offspring; producing many works." },
+      { word: "PROPENSITY", pos: "noun", def: "An inclination or natural tendency to behave in a particular way." },
+      { word: "PROPITIOUS", pos: "adjective", def: "Giving or indicating a good chance of success; favorable." },
+      { word: "PROSAIC", pos: "adjective", def: "Having the style or diction of prose; commonplace or unromantic." },
+      { word: "PROTEAN", pos: "adjective", def: "Tending or able to change frequently or easily." },
+      { word: "PUERILE", pos: "adjective", def: "Childishly silly and trivial." },
+      { word: "PUGNACIOUS", pos: "adjective", def: "Eager or quick to argue, quarrel, or fight." },
+      { word: "PULCHRITUDE", pos: "noun", def: "Beauty." },
+      { word: "QUAGMIRE", pos: "noun", def: "A soft boggy area of land; a complex or hazardous situation." },
+      { word: "QUERULOUS", pos: "adjective", def: "Complaining in a petulant or whining manner." },
+      { word: "QUIXOTIC", pos: "adjective", def: "Exceedingly idealistic; unrealistic and impractical." },
+      { word: "QUOTIDIAN", pos: "adjective", def: "Of or occurring every day; daily; ordinary." },
+      { word: "RANCOR", pos: "noun", def: "Bitterness or resentfulness, especially when long-standing." },
+      { word: "RAPACIOUS", pos: "adjective", def: "Aggressively greedy or grasping." },
+      { word: "RECALCITRANT", pos: "adjective", def: "Having an obstinately uncooperative attitude toward authority or discipline." },
+      { word: "RECONDITE", pos: "adjective", def: "Little known; abstruse." },
+      { word: "REDOLENT", pos: "adjective", def: "Strongly reminiscent or suggestive of; fragrant or sweet-smelling." },
+      { word: "REFRACTORY", pos: "adjective", def: "Stubborn or unmanageable." },
+      { word: "RELEGATE", pos: "verb", def: "To consign or dismiss to an inferior rank or position." },
+      { word: "REPUDIATE", pos: "verb", def: "To refuse to accept or be associated with." },
+      { word: "RESCIND", pos: "verb", def: "To revoke, cancel, or repeal a law, order, or agreement." },
+      { word: "RETICENT", pos: "adjective", def: "Not revealing one's thoughts or feelings readily." },
+      { word: "REVERE", pos: "verb", def: "To feel deep respect or admiration for." },
+      { word: "SAGA", pos: "noun", def: "A long story of heroic achievement; a long, involved series of events." },
+      { word: "SAGACIOUS", pos: "adjective", def: "Having or showing keen mental discernment and good judgment; shrewd." },
+      { word: "SALIENT", pos: "adjective", def: "Most noticeable or important." },
+      { word: "SALUBRIOUS", pos: "adjective", def: "Health-giving; healthy." },
+      { word: "SANCTIMONIOUS", pos: "adjective", def: "Making a show of being morally superior to other people." },
+      { word: "SARDONIC", pos: "adjective", def: "Grimly mocking or cynical." },
+      { word: "SCURRILOUS", pos: "adjective", def: "Making or spreading scandalous claims about someone with the intention of damaging their reputation." },
+      { word: "SEMINAL", pos: "adjective", def: "Strongly influencing later developments." },
+      { word: "SERENDIPITY", pos: "noun", def: "The occurrence and development of events by chance in a happy or beneficial way." },
+      { word: "SOLICITOUS", pos: "adjective", def: "Characterized by or showing interest or concern." },
+      { word: "SOPORIFIC", pos: "adjective", def: "Tending to induce drowsiness or sleep." },
+      { word: "SPECIOUS", pos: "adjective", def: "Superficially plausible, but actually wrong." },
+      { word: "SPURIOUS", pos: "adjective", def: "Not being what it purports to be; false or fake." },
+      { word: "STOLID", pos: "adjective", def: "Calm, dependable, and showing little emotion or animation." },
+      { word: "STRIDENT", pos: "adjective", def: "Loud and harsh; grating." },
+      { word: "SUBLIME", pos: "adjective", def: "Of such excellence, grandeur, or beauty as to inspire great admiration or awe." },
+      { word: "SUPERCILIOUS", pos: "adjective", def: "Behaving or looking as though one thinks one is superior to others." },
+      { word: "SURREPTITIOUS", pos: "adjective", def: "Kept secret, especially because it would not be approved of." },
+      { word: "TENACIOUS", pos: "adjective", def: "Tending to keep a firm hold of something; clinging or adhering closely; persistent." },
+      { word: "TENUOUS", pos: "adjective", def: "Very weak or slight." },
+      { word: "TERSE", pos: "adjective", def: "Sparing in the use of words; abrupt." },
+      { word: "TIMOROUS", pos: "adjective", def: "Showing or suffering from nervousness, fear, or a lack of confidence." },
+      { word: "TORPOR", pos: "noun", def: "A state of physical or mental inactivity; lethargy." },
+      { word: "TRACTABLE", pos: "adjective", def: "Easy to control or influence." },
+      { word: "TRENCHANT", pos: "adjective", def: "Vigorous or incisive in expression or style." },
+      { word: "TRUCULENT", pos: "adjective", def: "Eager or quick to argue or fight; aggressively defiant." },
+      { word: "TURGID", pos: "adjective", def: "Swollen and distended or congested; tediously pompous or bombastic." },
+      { word: "VACILLATE", pos: "verb", def: "To alternate or waver between different opinions or actions; be indecisive." },
+      { word: "VENERATE", pos: "verb", def: "To regard with great respect; revere." },
+      { word: "VERACITY", pos: "noun", def: "Conformity to facts; accuracy; habitual truthfulness." },
+      { word: "VERBOSE", pos: "adjective", def: "Using or expressed in more words than are needed." },
+      { word: "VERISIMILITUDE", pos: "noun", def: "The appearance of being true or real." },
+      { word: "VICARIOUS", pos: "adjective", def: "Experienced in the imagination through the feelings or actions of another person." },
+      { word: "VILIFY", pos: "verb", def: "To speak or write about in an abusively disparaging manner." },
+      { word: "VINDICATE", pos: "verb", def: "To clear someone of blame or suspicion." },
+      { word: "VITRIOLIC", pos: "adjective", def: "Filled with bitter criticism or malice." },
+      { word: "VOCIFEROUS", pos: "adjective", def: "Vehement or clamorous." },
+      { word: "VOLATILE", pos: "adjective", def: "Liable to change rapidly and unpredictably, especially for the worse." },
+      { word: "ZEITGEIST", pos: "noun", def: "The defining spirit or mood of a particular period of history." },
+      { word: "ZENITH", pos: "noun", def: "The time at which something is most powerful or successful; the peak." }
+    ];
+
+    /* =========================================================================
+       2. CONFIGURATION & STATE
+       ========================================================================= */
+    const GRID_CONFIG = {
+      12: 12,
+      15: 18,
+      18: 24,
+      20: 30,
+    };
+
+    // All 8 directions: [rowDelta, colDelta]
+    const DIRECTIONS = [
+      [0, 1],   // Right
+      [0, -1],  // Left
+      [1, 0],   // Down
+      [-1, 0],  // Up
+      [1, 1],   // Down-Right
+      [1, -1],  // Down-Left
+      [-1, 1],  // Up-Right
+      [-1, -1], // Up-Left
+    ];
+
+    let state = {
+      size: 15,
+      targetCount: 18,
+      grid: [],
+      placedWords: [], // { word, pos, def, startRow, startCol, endRow, endCol, dr, dc, found }
+      foundWords: new Set(),
+      timerSeconds: 0,
+      timerInterval: null,
+      isDragging: false,
+      dragStart: null, // { r, c }
+      dragEnd: null,   // { r, c }
+      hintTimeout: null,
+    };
+
+    // DOM Elements
+    const gridContainer = document.getElementById('gridContainer');
+    const highlightSvg = document.getElementById('highlightSvg');
+    const wordListEl = document.getElementById('wordList');
+    const progressBadge = document.getElementById('progressBadge');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const gridSizeSelect = document.getElementById('gridSizeSelect');
+    const hintBtn = document.getElementById('hintBtn');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+
+    // Modals
+    const defModal = document.getElementById('defModal');
+    const defWord = document.getElementById('defWord');
+    const defPos = document.getElementById('defPos');
+    const defText = document.getElementById('defText');
+    const closeDefBtn = document.getElementById('closeDefBtn');
+    const closeDefFooterBtn = document.getElementById('closeDefFooterBtn');
+
+    const winModal = document.getElementById('winModal');
+    const winTime = document.getElementById('winTime');
+    const winGrid = document.getElementById('winGrid');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+
+    /* =========================================================================
+       3. SUBTLE SPACE CANVAS (DARK MODE STARS & OCCASIONAL SHOOTING STARS)
+       ========================================================================= */
+    const spaceCanvas = document.getElementById('spaceCanvas');
+    const sCtx = spaceCanvas.getContext('2d');
+    let stars = [];
+    let shootingStars = [];
+
+    function resizeSpaceCanvas() {
+      spaceCanvas.width = window.innerWidth;
+      spaceCanvas.height = window.innerHeight;
+      stars = [];
+      const count = Math.min(130, Math.floor((window.innerWidth * window.innerHeight) / 9000));
+      for (let i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * spaceCanvas.width,
+          y: Math.random() * spaceCanvas.height,
+          r: Math.random() * 1.3 + 0.3,
+          alpha: Math.random() * 0.55 + 0.15,
+          speed: Math.random() * 0.008 + 0.002,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    function spawnShootingStar() {
+      if (shootingStars.length < 1 && Math.random() < 0.004) {
+        const startX = Math.random() * spaceCanvas.width * 0.7;
+        const startY = Math.random() * spaceCanvas.height * 0.4;
+        shootingStars.push({
+          x: startX,
+          y: startY,
+          len: Math.random() * 90 + 60,
+          speed: Math.random() * 3.5 + 2.5,
+          angle: Math.PI / 5 + (Math.random() * 0.2 - 0.1),
+          life: 1,
+        });
+      }
+    }
+
+    function animateSpace() {
+      if (document.documentElement.classList.contains('dark')) {
+        sCtx.clearRect(0, 0, spaceCanvas.width, spaceCanvas.height);
+
+        // Draw subtle twinkling stars
+        const now = performance.now();
+        for (const s of stars) {
+          const twinkle = s.alpha + Math.sin(now * s.speed + s.phase) * 0.18;
+          sCtx.fillStyle = `rgba(226, 232, 240, ${Math.max(0.08, twinkle)})`;
+          sCtx.beginPath();
+          sCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          sCtx.fill();
+        }
+
+        // Occasional faint shooting star
+        spawnShootingStar();
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const sh = shootingStars[i];
+          const dx = Math.cos(sh.angle) * sh.speed;
+          const dy = Math.sin(sh.angle) * sh.speed;
+          sh.x += dx;
+          sh.y += dy;
+          sh.life -= 0.012;
+
+          if (sh.life <= 0) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+
+          const tailX = sh.x - Math.cos(sh.angle) * sh.len;
+          const tailY = sh.y - Math.sin(sh.angle) * sh.len;
+          const grad = sCtx.createLinearGradient(sh.x, sh.y, tailX, tailY);
+          grad.addColorStop(0, `rgba(255, 255, 255, ${sh.life * 0.45})`);
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+          sCtx.strokeStyle = grad;
+          sCtx.lineWidth = 1.4;
+          sCtx.beginPath();
+          sCtx.moveTo(sh.x, sh.y);
+          sCtx.lineTo(tailX, tailY);
+          sCtx.stroke();
+        }
+      }
+      requestAnimationFrame(animateSpace);
+    }
+
+    /* =========================================================================
+       4. HIGH-DIFFICULTY WORD PLACEMENT ALGORITHM
+       - All 8 directions
+       - Prioritizes overlaps/intersections on shared letters
+       - Penalizes clustering in the same quadrant so words spread across board
+       ========================================================================= */
+    function shuffleArray(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function generatePuzzle(size, targetCount) {
+      // Filter words that comfortably fit within the grid
+      const eligible = WORD_BANK.filter(entry => entry.word.length <= size && entry.word.length >= 4);
+      const selected = shuffleArray(eligible).slice(0, targetCount);
+
+      // Sort longest words first for better packing & overlap opportunities
+      selected.sort((a, b) => b.word.length - a.word.length);
+
+      const grid = Array.from({ length: size }, () => Array(size).fill(''));
+      const placedWords = [];
+      const quadrantCounts = [0, 0, 0, 0]; // TL, TR, BL, BR
+      const mid = size / 2;
+
+      for (const entry of selected) {
+        const word = entry.word;
+        const len = word.length;
+        const candidates = [];
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            for (const [dr, dc] of DIRECTIONS) {
+              const endR = r + dr * (len - 1);
+              const endC = c + dc * (len - 1);
+              if (endR < 0 || endR >= size || endC < 0 || endC >= size) continue;
+
+              let valid = true;
+              let overlaps = 0;
+              for (let i = 0; i < len; i++) {
+                const rr = r + dr * i;
+                const cc = c + dc * i;
+                const existing = grid[rr][cc];
+                if (existing !== '' && existing !== word[i]) {
+                  valid = false;
+                  break;
+                }
+                if (existing === word[i]) overlaps++;
+              }
+
+              if (!valid) continue;
+
+              // Calculate midpoint quadrant for spatial distribution
+              const midR = (r + endR) / 2;
+              const midC = (c + endC) / 2;
+              const q = (midR >= mid ? 2 : 0) + (midC >= mid ? 1 : 0);
+
+              // Score: heavily reward overlaps, lightly penalize crowded quadrants
+              // Also add small randomness so layouts feel organic
+              const score =
+                overlaps * 6 -
+                quadrantCounts[q] * 2.2 +
+                Math.random() * 2.5;
+
+              candidates.push({ r, c, dr, dc, endR, endC, q, score });
+            }
+          }
+        }
+
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => b.score - a.score);
+          const pickPool = Math.min(5, candidates.length);
+          const chosen = candidates[Math.floor(Math.random() * pickPool)];
+
+          for (let i = 0; i < len; i++) {
+            const rr = chosen.r + chosen.dr * i;
+            const cc = chosen.c + chosen.dc * i;
+            grid[rr][cc] = word[i];
+          }
+          quadrantCounts[chosen.q]++;
+          placedWords.push({
+            word,
+            pos: entry.pos,
+            def: entry.def,
+            startRow: chosen.r,
+            startCol: chosen.c,
+            endRow: chosen.endR,
+            endCol: chosen.endC,
+            dr: chosen.dr,
+            dc: chosen.dc,
+            found: false,
+          });
+        }
+      }
+
+      // Fill empty cells with random uppercase letters
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c] === '') {
+            grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+          }
+        }
+      }
+
+      // Sort displayed word list alphabetically for adult usability
+      placedWords.sort((a, b) => a.word.localeCompare(b.word));
+      return { grid, placedWords };
+    }
+
+    /* =========================================================================
+       5. RENDERING: GRID, SVG HIGHLIGHTER, AND WORD LIST
+       ========================================================================= */
+    function renderGrid() {
+      const size = state.size;
+      gridContainer.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      gridContainer.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+
+      // Remove old cells while keeping the SVG overlay
+      const oldCells = gridContainer.querySelectorAll('.grid-cell');
+      oldCells.forEach(c => c.remove());
+
+      // Dynamic font size based on grid size and container
+      const fontSize =
+        size <= 12 ? 'clamp(0.78rem, 2.2vmin, 1.35rem)' :
+        size <= 15 ? 'clamp(0.66rem, 1.9vmin, 1.15rem)' :
+        size <= 18 ? 'clamp(0.56rem, 1.65vmin, 0.98rem)' :
+                     'clamp(0.48rem, 1.45vmin, 0.88rem)';
+
+      const frag = document.createDocumentFragment();
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.textContent = state.grid[r][c];
+          cell.style.fontSize = fontSize;
+          frag.appendChild(cell);
+        }
+      }
+      gridContainer.appendChild(frag);
+      renderHighlights();
+    }
+
+    function renderHighlights() {
+      const size = state.size;
+      highlightSvg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      while (highlightSvg.firstChild) {
+        highlightSvg.removeChild(highlightSvg.firstChild);
+      }
+
+      const strokeW = 0.72;
+
+      const addLine = (r1, c1, r2, c2, color) => {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', c1 + 0.5);
+        line.setAttribute('y1', r1 + 0.5);
+        line.setAttribute('x2', c2 + 0.5);
+        line.setAttribute('y2', r2 + 0.5);
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', strokeW);
+        line.setAttribute('stroke-linecap', 'round');
+        highlightSvg.appendChild(line);
+      };
+
+      // Draw found word highlights
+      for (const pw of state.placedWords) {
+        if (pw.found) {
+          addLine(pw.startRow, pw.startCol, pw.endRow, pw.endCol, 'var(--highlighter-found)');
+        }
+      }
+
+      // Draw active drag highlight
+      if (state.isDragging && state.dragStart && state.dragEnd) {
+        addLine(
+          state.dragStart.r,
+          state.dragStart.c,
+          state.dragEnd.r,
+          state.dragEnd.c,
+          'var(--highlighter-active)'
+        );
+      }
+    }
+
+    function renderWordList() {
+      wordListEl.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      for (const pw of state.placedWords) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `word-chip px-2 py-1 rounded-lg text-[11px] sm:text-xs font-medium tracking-wide text-left truncate cursor-pointer ${pw.found ? 'found' : ''}`;
+        btn.textContent = pw.word;
+        btn.title = `Click for definition of ${pw.word}`;
+        btn.addEventListener('click', () => openDefinition(pw));
+        frag.appendChild(btn);
+      }
+      wordListEl.appendChild(frag);
+      progressBadge.textContent = `${state.foundWords.size} / ${state.placedWords.length}`;
+    }
+
+    /* =========================================================================
+       6. POINTER / TOUCH DRAG SELECTION WITH 8-WAY SNAPPING
+       ========================================================================= */
+    function getCellFromPoint(clientX, clientY) {
+      const rect = gridContainer.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+      const c = Math.floor((x / rect.width) * state.size);
+      const r = Math.floor((y / rect.height) * state.size);
+      return { r, c };
+    }
+
+    // Snap any drag endpoint to the nearest valid 8-way straight line from start
+    function snapToEightWay(start, current) {
+      const dr = current.r - start.r;
+      const dc = current.c - start.c;
+      if (dr === 0 && dc === 0) return { r: start.r, c: start.c };
+
+      const angle = Math.atan2(dr, dc); // radians
+      const snappedAngle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+      const dist = Math.max(Math.abs(dr), Math.abs(dc));
+
+      const sDr = Math.round(Math.sin(snappedAngle));
+      const sDc = Math.round(Math.cos(snappedAngle));
+
+      let endR = start.r + sDr * dist;
+      let endC = start.c + sDc * dist;
+
+      // Clamp to grid bounds while preserving straight line
+      while (endR < 0 || endR >= state.size || endC < 0 || endC >= state.size) {
+        endR -= sDr;
+        endC -= sDc;
+      }
+      return { r: endR, c: endC };
+    }
+
+    function checkSelection(start, end) {
+      const dr = Math.sign(end.r - start.r);
+      const dc = Math.sign(end.c - start.c);
+      const steps = Math.max(Math.abs(end.r - start.r), Math.abs(end.c - start.c));
+      if (steps === 0) return;
+
+      let forwardStr = '';
+      for (let i = 0; i <= steps; i++) {
+        forwardStr += state.grid[start.r + dr * i][start.c + dc * i];
+      }
+      const reverseStr = forwardStr.split('').reverse().join('');
+
+      for (const pw of state.placedWords) {
+        if (pw.found) continue;
+        if (pw.word === forwardStr || pw.word === reverseStr) {
+          pw.found = true;
+          state.foundWords.add(pw.word);
+          clearHints();
+          renderWordList();
+          renderHighlights();
+          checkWinCondition();
+          return;
+        }
+      }
+    }
+
+    gridContainer.addEventListener('pointerdown', (e) => {
+      const cell = getCellFromPoint(e.clientX, e.clientY);
+      if (!cell) return;
+      gridContainer.setPointerCapture(e.pointerId);
+      state.isDragging = true;
+      state.dragStart = cell;
+      state.dragEnd = cell;
+      renderHighlights();
+    });
+
+    gridContainer.addEventListener('pointermove', (e) => {
+      if (!state.isDragging || !state.dragStart) return;
+      const cell = getCellFromPoint(e.clientX, e.clientY);
+      if (!cell) return;
+      state.dragEnd = snapToEightWay(state.dragStart, cell);
+      renderHighlights();
+    });
+
+    const endDrag = () => {
+      if (!state.isDragging) return;
+      if (state.dragStart && state.dragEnd) {
+        checkSelection(state.dragStart, state.dragEnd);
+      }
+      state.isDragging = false;
+      state.dragStart = null;
+      state.dragEnd = null;
+      renderHighlights();
+    };
+
+    gridContainer.addEventListener('pointerup', endDrag);
+    gridContainer.addEventListener('pointercancel', endDrag);
+
+    /* =========================================================================
+       7. HINT, TIMER, MODALS & GAME LIFECYCLE
+       ========================================================================= */
+    function formatTime(secs) {
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timerSeconds = 0;
+      timerDisplay.textContent = '00:00';
+      state.timerInterval = setInterval(() => {
+        state.timerSeconds++;
+        timerDisplay.textContent = formatTime(state.timerSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function clearHints() {
+      if (state.hintTimeout) {
+        clearTimeout(state.hintTimeout);
+        state.hintTimeout = null;
+      }
+      gridContainer.querySelectorAll('.cell-hint').forEach(el => el.classList.remove('cell-hint'));
+    }
+
+    function triggerHint() {
+      const unfound = state.placedWords.filter(pw => !pw.found);
+      if (unfound.length === 0) return;
+      clearHints();
+
+      const target = unfound[Math.floor(Math.random() * unfound.length)];
+      // Highlight the first 2 letters of the unfound word
+      for (let i = 0; i < Math.min(2, target.word.length); i++) {
+        const rr = target.startRow + target.dr * i;
+        const cc = target.startCol + target.dc * i;
+        const el = gridContainer.querySelector(`.grid-cell[data-r="${rr}"][data-c="${cc}"]`);
+        if (el) el.classList.add('cell-hint');
+      }
+
+      state.hintTimeout = setTimeout(clearHints, 2600);
+    }
+
+    function openDefinition(entry) {
+      defWord.textContent = entry.word;
+      defPos.textContent = entry.pos;
+      defText.textContent = entry.def;
+      defModal.classList.remove('hidden');
+      defModal.classList.add('flex');
+    }
+
+    function closeDefinition() {
+      defModal.classList.add('hidden');
+      defModal.classList.remove('flex');
+    }
+
+    function checkWinCondition() {
+      if (state.foundWords.size === state.placedWords.length) {
+        stopTimer();
+        winTime.textContent = formatTime(state.timerSeconds);
+        winGrid.textContent = `${state.size}×${state.size}`;
+        setTimeout(() => {
+          winModal.classList.remove('hidden');
+          winModal.classList.add('flex');
+        }, 350);
+      }
+    }
+
+    function startNewGame() {
+      clearHints();
+      winModal.classList.add('hidden');
+      winModal.classList.remove('flex');
+      closeDefinition();
+
+      const size = parseInt(gridSizeSelect.value, 10);
+      state.size = size;
+      state.targetCount = GRID_CONFIG[size] || 18;
+      state.foundWords = new Set();
+
+      const { grid, placedWords } = generatePuzzle(state.size, state.targetCount);
+      state.grid = grid;
+      state.placedWords = placedWords;
+
+      renderGrid();
+      renderWordList();
+      startTimer();
+    }
+
+    /* =========================================================================
+       8. EVENT LISTENERS & INITIALIZATION
+       ========================================================================= */
+    gridSizeSelect.addEventListener('change', startNewGame);
+    newGameBtn.addEventListener('click', startNewGame);
+    playAgainBtn.addEventListener('click', startNewGame);
+    hintBtn.addEventListener('click', triggerHint);
+
+    closeDefBtn.addEventListener('click', closeDefinition);
+    closeDefFooterBtn.addEventListener('click', closeDefinition);
+    defModal.addEventListener('click', (e) => {
+      if (e.target === defModal) closeDefinition();
+    });
+
+    themeToggleBtn.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    window.addEventListener('resize', resizeSpaceCanvas);
+
+    window.onload = function () {
+      resizeSpaceCanvas();
+      animateSpace();
+      startNewGame();
+    };
+  </script>
+</body>
+</html>
